@@ -4,29 +4,22 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>איקס עיגול</title>
+<meta name="claude:search" content="A tic-tac-toe game in Hebrew with a right-to-left layout. Play against an unbeatable computer opponent or with two players on the same screen, with a running score of wins and draws. Red X and blue O on a three-by-three board of rounded tiles; also known as noughts and crosses or XO.">
 <style>
   :root {
-    --bg: #f5f3ee;
-    --panel: #ffffff;
-    --ink: #1f2328;
-    --muted: #6b7280;
-    --line: #d9d4c7;
-    --x: #d1495b;
-    --o: #2e86ab;
-    --win: #fff2b3;
+    color-scheme: light dark;
+    --bg: light-dark(#f5f3ee, #16181d);
+    --panel: light-dark(#ffffff, #20232a);
+    --ink: light-dark(#1f2328, #e8e6e1);
+    --muted: light-dark(#6b7280, #9aa0a8);
+    --line: light-dark(#d9d4c7, #383c45);
+    --x: light-dark(#d1495b, #ef6f7e);
+    --o: light-dark(#2e86ab, #5fb3d6);
+    --win: light-dark(#fff2b3, #4a4220);
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #16181d;
-      --panel: #20232a;
-      --ink: #e8e6e1;
-      --muted: #9aa0a8;
-      --line: #383c45;
-      --x: #ef6f7e;
-      --o: #5fb3d6;
-      --win: #4a4220;
-    }
-  }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark] { color-scheme: dark; }
+  @media (prefers-reduced-motion: reduce) { .cell { transition: none; } }
   * { box-sizing: border-box; }
   body {
     margin: 0;
@@ -246,7 +239,19 @@
     render();
   });
 
-  newGame();
+  const hot = window.claude?.hot;
+  hot?.snapshot(() => ({ board, turn, over, mode, starter, score }));
+  const start = d => {
+    if (d && Array.isArray(d.board)) {
+      ({ board, turn, over, mode, starter } = d);
+      Object.assign(score, d.score);
+      document.querySelectorAll('.modes button').forEach(x =>
+        x.setAttribute('aria-pressed', x.dataset.mode === mode ? 'true' : 'false'));
+      render();
+      if (!over && mode === 'cpu' && turn === 'O') setTimeout(() => play(minimax(board.slice(), 'O').i), 400);
+    } else newGame();
+  };
+  hot?.ready ? hot.ready(start) : start(hot?.data);
 </script>
 </body>
 </html>
