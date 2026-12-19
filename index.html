@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>איקס עיגול</title>
+<meta name="claude:search" content="A tic-tac-toe game in Hebrew with a right-to-left layout. An opening screen asks for the player names, the mode and an access code; then play against an unbeatable computer opponent or with two players on the same screen, with a running score of wins and draws. Red X and blue O on a three-by-three board of rounded tiles; also known as noughts and crosses or XO.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f5f3ee, #16181d);
+    --panel: light-dark(#ffffff, #20232a);
+    --ink: light-dark(#1f2328, #e8e6e1);
+    --muted: light-dark(#6b7280, #9aa0a8);
+    --line: light-dark(#d9d4c7, #383c45);
+    --x: light-dark(#d1495b, #ef6f7e);
+    --o: light-dark(#2e86ab, #5fb3d6);
+    --win: light-dark(#fff2b3, #4a4220);
+  }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark] { color-scheme: dark; }
+  @media (prefers-reduced-motion: reduce) { .cell { transition: none; } }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, "Segoe UI", Arial, sans-serif;
+  }
+  main {
+    width: min(92vw, 420px);
+    text-align: center;
+  }
+  h1 { margin: 0 0 16px; font-size: 2rem; }
+  .modes {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 8px 14px;
+  }
+  button:focus-visible { outline: 3px solid var(--o); outline-offset: 2px; }
+  .modes button[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+  .score {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .score div {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 8px 4px;
+  }
+  .score span { display: block; font-size: 0.85rem; color: var(--muted); }
+  .score strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+  .score .x strong { color: var(--x); }
+  .score .o strong { color: var(--o); }
+  #status { min-height: 1.6em; font-size: 1.2rem; margin-bottom: 12px; }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    aspect-ratio: 1;
+    margin-bottom: 16px;
+    direction: ltr;
+  }
+  .cell {
+    font-size: clamp(2.5rem, 14vw, 4rem);
+    font-weight: 700;
+    border-radius: 14px;
+    padding: 0;
+    aspect-ratio: 1;
+    transition: background 0.15s;
+  }
+  .cell:hover:not(:disabled) { background: var(--line); }
+  .cell:disabled { cursor: default; opacity: 1; color: inherit; }
+  .cell.X { color: var(--x); }
+  .cell.O { color: var(--o); }
+  .cell.win { background: var(--win); }
+  .actions { display: flex; gap: 8px; justify-content: center; }
+  #setup form {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+    text-align: start;
+  }
+  #setup p { margin: 0 0 16px; color: var(--muted); text-align: center; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  label .mark { font-weight: 700; }
+  label .mark.x { color: var(--x); }
+  label .mark.o { color: var(--o); }
+  input[type=text], input[type=password] {
+    width: 100%;
+    font: inherit;
+    font-size: 16px;
+    padding: 10px 12px;
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--ink);
+    margin-bottom: 14px;
+  }
+  input:focus-visible { outline: 3px solid var(--o); outline-offset: 1px; }
+  .primary {
+    width: 100%;
+    min-height: 48px;
+    font-weight: 700;
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+  [hidden] { display: none !important; }
+  input[aria-invalid=true] { border-color: var(--x); }
+  .error { color: var(--x); font-weight: 600; margin: -6px 0 14px; min-height: 1.4em; }
+  .error:empty { margin: 0; min-height: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>איקס עיגול</h1>
+
+  <section id="setup">
+    <form id="setupForm">
+      <p>בחרו מצב משחק, הכניסו שמות וקוד כניסה</p>
+      <div class="modes" role="group" aria-label="מצב משחק">
+        <button type="button" data-mode="cpu" aria-pressed="true">נגד המחשב</button>
+        <button type="button" data-mode="pvp" aria-pressed="false">שני שחקנים</button>
+      </div>
+      <label for="nameX"><span id="nameXLabel">השם שלך</span> <span class="mark x">(X)</span></label>
+      <input type="text" id="nameX" maxlength="20" autocomplete="off" placeholder="לדוגמה: נועה">
+      <div id="nameOWrap" hidden>
+        <label for="nameO">שם שחקן 2 <span class="mark o">(O)</span></label>
+        <input type="text" id="nameO" maxlength="20" autocomplete="off" placeholder="לדוגמה: איתי">
+      </div>
+      <label for="accessCode">קוד כניסה</label>
+      <input type="password" id="accessCode" inputmode="numeric" autocomplete="off" maxlength="10" aria-describedby="codeError">
+      <div id="codeError" class="error" role="alert"></div>
+      <button type="submit" class="primary">התחל לשחק</button>
+    </form>
+  </section>
+
+  <section id="game" hidden>
+    <div class="score">
+      <div class="x"><span id="xLabel"></span><strong id="xScore">0</strong></div>
+      <div><span>תיקו</span><strong id="drawScore">0</strong></div>
+      <div class="o"><span id="oLabel"></span><strong id="oScore">0</strong></div>
+    </div>
+
+    <div id="status" aria-live="polite"></div>
+
+    <div class="board" id="board"></div>
+
+    <div class="actions">
+      <button id="newGame">משחק חדש</button>
+      <button id="resetScore">איפוס ניקוד</button>
+      <button id="changePlayers">החלף שחקנים</button>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+  const LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  const $ = id => document.getElementById(id);
+  const boardEl = $('board');
+  const statusEl = $('status');
+  const cells = [];
+
+  let board = Array(9).fill(null), turn = 'X', over = false, mode = 'cpu', starter = 'X';
+  let screen = 'setup';
+  const names = { X: '', O: '' };
+  const score = { X: 0, O: 0, draw: 0 };
+  let cpuTimer = null;
+  // Only someone who enters this code can start a game
+  const ACCESS_CODE = '1234';
+
+  for (let i = 0; i < 9; i++) {
+    const b = document.createElement('button');
+    b.className = 'cell';
+    b.setAttribute('aria-label', `משבצת ${i + 1}`);
+    b.addEventListener('click', () => play(i));
+    boardEl.appendChild(b);
+    cells.push(b);
+  }
+
+  function winner(b) {
+    for (const line of LINES) {
+      const [a, c, d] = line;
+      if (b[a] && b[a] === b[c] && b[a] === b[d]) return { player: b[a], line };
+    }
+    return b.every(Boolean) ? { player: null } : null;
+  }
+
+  // Minimax: perfect play for the computer (O)
+  function minimax(b, player) {
+    const w = winner(b);
+    if (w) return { score: w.player === 'O' ? 10 : w.player === 'X' ? -10 : 0 };
+    const moves = [];
+    b.forEach((v, i) => {
+      if (v) return;
+      b[i] = player;
+      const s = minimax(b, player === 'O' ? 'X' : 'O').score;
+      b[i] = null;
+      moves.push({ i, score: s });
+    });
+    const best = player === 'O'
+      ? Math.max(...moves.map(m => m.score))
+      : Math.min(...moves.map(m => m.score));
+    const options = moves.filter(m => m.score === best);
+    return options[Math.floor(Math.random() * options.length)];
+  }
+
+  function cpuMove() {
+    clearTimeout(cpuTimer);
+    cpuTimer = setTimeout(() => play(minimax(board.slice(), 'O').i), 400);
+  }
+
+  function render() {
+    const w = winner(board);
+    cells.forEach((c, i) => {
+      c.textContent = board[i] || '';
+      c.className = 'cell' + (board[i] ? ' ' + board[i] : '');
+      c.disabled = over || !!board[i] || (mode === 'cpu' && turn === 'O');
+      if (w && w.line && w.line.includes(i)) c.classList.add('win');
+    });
+
+    if (w) {
+      if (!w.player) statusEl.textContent = 'תיקו!';
+      else if (mode === 'cpu') statusEl.textContent = w.player === 'X' ? `כל הכבוד ${names.X}, ניצחת! 🎉` : 'המחשב ניצח';
+      else statusEl.textContent = `${names[w.player]} ניצח/ה! 🎉`;
+    } else {
+      statusEl.textContent = mode === 'cpu' && turn === 'O' ? 'המחשב חושב…' : `התור של ${names[turn]} (${turn})`;
+    }
+
+    $('xScore').textContent = score.X;
+    $('oScore').textContent = score.O;
+    $('drawScore').textContent = score.draw;
+    $('xLabel').textContent = `${names.X} (X)`;
+    $('oLabel').textContent = `${names.O} (O)`;
+  }
+
+  function play(i) {
+    if (over || board[i] || screen !== 'game') return;
+    board[i] = turn;
+    const w = winner(board);
+    if (w) {
+      over = true;
+      score[w.player || 'draw']++;
+    } else {
+      turn = turn === 'X' ? 'O' : 'X';
+    }
+    render();
+    if (!over && mode === 'cpu' && turn === 'O') cpuMove();
+  }
+
+  function newGame() {
+    board = Array(9).fill(null);
+    over = false;
+    turn = starter;
+    starter = starter === 'X' ? 'O' : 'X'; // alternate who starts
+    render();
+    if (mode === 'cpu' && turn === 'O') cpuMove();
+  }
+
+  function setMode(m) {
+    mode = m;
+    document.querySelectorAll('.modes button').forEach(x =>
+      x.setAttribute('aria-pressed', x.dataset.mode === mode ? 'true' : 'false'));
+    $('nameOWrap').hidden = mode !== 'pvp';
+    $('nameXLabel').textContent = mode === 'pvp' ? 'שם שחקן 1' : 'השם שלך';
+  }
+
+  function show(s) {
+    screen = s;
+    $('setup').hidden = s !== 'setup';
+    $('game').hidden = s !== 'game';
+    if (s === 'setup') { clearTimeout(cpuTimer); $('nameX').focus(); }
+  }
+
+  // Remember the last names in this browser, if storage is available
+  function loadSaved() {
+    try {
+      const v = JSON.parse(localStorage.getItem('ttt-names') || '{}');
+      if (typeof v.X === 'string') $('nameX').value = v.X;
+      if (typeof v.O === 'string') $('nameO').value = v.O;
+    } catch (e) {}
+  }
+  function saveNames() {
+    try {
+      localStorage.setItem('ttt-names', JSON.stringify({ X: $('nameX').value, O: $('nameO').value }));
+    } catch (e) {}
+  }
+
+  document.querySelectorAll('.modes button').forEach(b =>
+    b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+  $('setupForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const codeEl = $('accessCode');
+    if (codeEl.value.trim() !== ACCESS_CODE) {
+      $('codeError').textContent = codeEl.value.trim() ? 'הקוד שגוי, נסו שוב' : 'צריך להכניס קוד כניסה';
+      codeEl.setAttribute('aria-invalid', 'true');
+      codeEl.select();
+      codeEl.focus();
+      return;
+    }
+    codeEl.value = '';
+    codeEl.removeAttribute('aria-invalid');
+    $('codeError').textContent = '';
+    const x = $('nameX').value.trim();
+    const o = $('nameO').value.trim();
+    if (mode === 'cpu') {
+      names.X = x || 'שחקן';
+      names.O = 'המחשב';
+    } else {
+      names.X = x || 'שחקן 1';
+      names.O = o || 'שחקן 2';
+    }
+    saveNames();
+    score.X = score.O = score.draw = 0;
+    starter = 'X';
+    show('game');
+    newGame();
+  });
+
+  $('newGame').addEventListener('click', newGame);
+  $('resetScore').addEventListener('click', () => {
+    score.X = score.O = score.draw = 0;
+    render();
+  });
+  $('changePlayers').addEventListener('click', () => show('setup'));
+
+  const hot = window.claude?.hot;
+  hot?.snapshot(() => ({
+    board, turn, over, mode, starter, screen, names, score,
+    inputs: { X: $('nameX').value, O: $('nameO').value }
+  }));
+  const start = d => {
+    loadSaved();
+    if (d && Array.isArray(d.board)) {
+      ({ board, turn, over, starter } = d);
+      Object.assign(score, d.score);
+      Object.assign(names, d.names);
+      if (d.inputs) { $('nameX').value = d.inputs.X || ''; $('nameO').value = d.inputs.O || ''; }
+      setMode(d.mode === 'pvp' ? 'pvp' : 'cpu');
+      render();
+      show(d.screen === 'game' ? 'game' : 'setup');
+      if (screen === 'game' && !over && mode === 'cpu' && turn === 'O') cpuMove();
+    } else {
+      setMode('cpu');
+      show('setup');
+    }
+  };
+  hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script>
+</body>
+</html>
