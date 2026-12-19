@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>איקס עיגול</title>
-<meta name="claude:search" content="A tic-tac-toe game in Hebrew with a right-to-left layout. An opening screen asks for the player names and the mode; then play against an unbeatable computer opponent or with two players on the same screen, with a running score of wins and draws. Red X and blue O on a three-by-three board of rounded tiles; also known as noughts and crosses or XO.">
+<meta name="claude:search" content="A tic-tac-toe game in Hebrew with a right-to-left layout. An opening screen asks for the player names, the mode and an access code; then play against an unbeatable computer opponent or with two players on the same screen, with a running score of wins and draws. Red X and blue O on a three-by-three board of rounded tiles; also known as noughts and crosses or XO.">
 <style>
   :root {
     color-scheme: light dark;
@@ -108,7 +108,7 @@
   label .mark { font-weight: 700; }
   label .mark.x { color: var(--x); }
   label .mark.o { color: var(--o); }
-  input[type=text] {
+  input[type=text], input[type=password] {
     width: 100%;
     font: inherit;
     font-size: 16px;
@@ -120,7 +120,7 @@
     color: var(--ink);
     margin-bottom: 14px;
   }
-  input[type=text]:focus-visible { outline: 3px solid var(--o); outline-offset: 1px; }
+  input:focus-visible { outline: 3px solid var(--o); outline-offset: 1px; }
   .primary {
     width: 100%;
     min-height: 48px;
@@ -130,6 +130,9 @@
     border-color: var(--ink);
   }
   [hidden] { display: none !important; }
+  input[aria-invalid=true] { border-color: var(--x); }
+  .error { color: var(--x); font-weight: 600; margin: -6px 0 14px; min-height: 1.4em; }
+  .error:empty { margin: 0; min-height: 0; }
 </style>
 </head>
 <body>
@@ -138,7 +141,7 @@
 
   <section id="setup">
     <form id="setupForm">
-      <p>בחרו מצב משחק והכניסו שמות</p>
+      <p>בחרו מצב משחק, הכניסו שמות וקוד כניסה</p>
       <div class="modes" role="group" aria-label="מצב משחק">
         <button type="button" data-mode="cpu" aria-pressed="true">נגד המחשב</button>
         <button type="button" data-mode="pvp" aria-pressed="false">שני שחקנים</button>
@@ -149,6 +152,9 @@
         <label for="nameO">שם שחקן 2 <span class="mark o">(O)</span></label>
         <input type="text" id="nameO" maxlength="20" autocomplete="off" placeholder="לדוגמה: איתי">
       </div>
+      <label for="accessCode">קוד כניסה</label>
+      <input type="password" id="accessCode" inputmode="numeric" autocomplete="off" maxlength="10" aria-describedby="codeError">
+      <div id="codeError" class="error" role="alert"></div>
       <button type="submit" class="primary">התחל לשחק</button>
     </form>
   </section>
@@ -190,6 +196,8 @@
   const names = { X: '', O: '' };
   const score = { X: 0, O: 0, draw: 0 };
   let cpuTimer = null;
+  // Only someone who enters this code can start a game
+  const ACCESS_CODE = '1234';
 
   for (let i = 0; i < 9; i++) {
     const b = document.createElement('button');
@@ -313,6 +321,17 @@
 
   $('setupForm').addEventListener('submit', e => {
     e.preventDefault();
+    const codeEl = $('accessCode');
+    if (codeEl.value.trim() !== ACCESS_CODE) {
+      $('codeError').textContent = codeEl.value.trim() ? 'הקוד שגוי, נסו שוב' : 'צריך להכניס קוד כניסה';
+      codeEl.setAttribute('aria-invalid', 'true');
+      codeEl.select();
+      codeEl.focus();
+      return;
+    }
+    codeEl.value = '';
+    codeEl.removeAttribute('aria-invalid');
+    $('codeError').textContent = '';
     const x = $('nameX').value.trim();
     const o = $('nameO').value.trim();
     if (mode === 'cpu') {
